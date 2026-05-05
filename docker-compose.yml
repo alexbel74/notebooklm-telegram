@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  notebooklm:
+    image: nginx:alpine
+    restart: always
+    volumes:
+      - ./dist:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.notebooklm.rule=Host(`notebookllm.ru`) || Host(`www.notebookllm.ru`)
+      - traefik.http.routers.notebooklm.tls=true
+      - traefik.http.routers.notebooklm.entrypoints=web,websecure
+      - traefik.http.routers.notebooklm.tls.certresolver=mytlschallenge
+      - traefik.http.services.notebooklm.loadbalancer.server.port=80
+    networks:
+      - n8n_default
+
+networks:
+  n8n_default:
+    external: true

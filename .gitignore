@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+
+# Build artifacts
+dist/
+build/
+
+# Logs
+*.log
+logs/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Project-specific
+.tmp/
+tmp/
+*.tar.gz
+
+# .env (если когда-нибудь появится)
+.env
+.env.*
+!.env.example
