@@ -62,18 +62,20 @@ notebooklm/
 ├── package-lock.json
 │
 ├── nginx.conf                # nginx-конфиг для раздачи SPA + кеш статики
-├── docker-compose.yml        # nginx:alpine + Traefik labels
+├── Dockerfile                # multi-stage: vite build → nginx:alpine
+├── .dockerignore
+├── docker-compose.yml        # build + Traefik labels
 ├── README.md
 └── LICENSE
 ```
 
-> **Важно:** в этом проекте нет своего Dockerfile — `docker-compose.yml` запускает обычный `nginx:alpine` и подкладывает в него собранную папку `dist/` через bind-mount. Билд делается локально через `npm run build` или CI.
+> **Drop-in:** `Dockerfile` многоэтапный — Vite-билд происходит **внутри** контейнера. На сервере не нужен Node.js, только Docker. Достаточно `git pull && docker compose up -d --build`.
 
 ---
 
 ## 🚀 Запуск
 
-### Локальная разработка
+### Локальная разработка (если нужно править код)
 
 ```bash
 git clone git@github.com:alexbel74/notebooklm-telegram.git notebooklm
@@ -83,20 +85,18 @@ npm install
 npm run dev          # vite dev server на http://localhost:5173
 ```
 
-### Прод-деплой на VPS
+### Прод-деплой на VPS (без локального npm)
 
 ```bash
 git clone git@github.com:alexbel74/notebooklm-telegram.git notebooklm
 cd notebooklm
 
-# Собрать статику локально или в CI
-npm install
-npm run build         # → dist/
-
-# Поднять nginx-контейнер с этой статикой через Traefik
-docker compose up -d
+# Собрать и запустить одной командой
+docker compose up -d --build
 docker compose logs -f
 ```
+
+При первом запуске Vite соберёт статику **внутри** Docker (~1-2 мин), потом скопирует в финальный nginx-образ. На сервере останется только лёгкий `nginx:alpine`.
 
 В логах ожидается:
 ```
@@ -113,11 +113,14 @@ nginx: start worker processes
 # Логи
 docker compose logs -f
 
-# Перезапуск (после правки nginx.conf)
+# Перезапуск (без пересборки)
 docker compose restart
 
-# Полный рестарт после правки кода
-npm run build && docker compose restart
+# Полная пересборка после изменения кода
+docker compose up -d --build
+
+# Стоп
+docker compose down
 ```
 
 ---
@@ -126,11 +129,10 @@ npm run build && docker compose restart
 
 ```bash
 cd /opt/notebooklm
-git pull
-npm install
-npm run build
-docker compose restart
+git pull && docker compose up -d --build
 ```
+
+Vite соберёт новую версию внутри Docker, nginx подхватит обновлённый `dist/`.
 
 ---
 
@@ -148,8 +150,7 @@ scp notebooklm.tar.gz root@NEW_VPS:/opt/
 ssh root@NEW_VPS
 cd /opt && tar xzf notebooklm.tar.gz
 cd notebooklm
-npm install && npm run build
-docker compose up -d
+docker compose up -d --build
 ```
 
 ⚠️ Если на новом VPS другой домен — поправь `Host(...)` в Traefik labels в `docker-compose.yml`.
